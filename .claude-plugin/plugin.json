@@ -1,6 +1,6 @@
 {
   "name": "il-claudeGLM-loop",
-  "description": "Plan hardening for Claude Code: recon → interrogate → adversarial GLM-5.3 plan review → Claude builds. GLM is a read-only plan critic only; Claude writes all code. Includes il-claudeGLM-loop and il-glm-review; il-glm-build is disabled. GLM-5.3 runs headlessly through the Claude Code CLI against z.ai's Anthropic-compatible endpoint. Rewrite of claudex-loop by Chase AI with Codex replaced by GLM.",
+  "description": "Plan hardening for Claude Code: recon → interrogate → adversarial GLM-5.4 plan review → Claude builds. GLM is a read-only plan critic that also gives a blind opinion on the approach before the plan; Claude writes all code. Includes il-claudeGLM-loop and il-glm-review; il-glm-build is disabled. GLM-5.4 runs headlessly through the Claude Code CLI against z.ai's Anthropic-compatible endpoint. Rewrite of claudex-loop by Chase AI with Codex replaced by GLM.",
   "author": {
     "name": "ilpin301",
     "url": "https://github.com/ilpin301"
@@ -14,5 +14,5 @@
     "adversarial-review",
     "skills"
   ],
-  "version": "1.0.1"
+  "version": "1.1.0"
 }

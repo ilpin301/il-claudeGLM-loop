@@ -1,20 +1,20 @@
 ---
 name: il-claudeGLM-loop
-description: Three-phase plan hardening (plus Claude's own build) with GLM-5.3 as the read-only rival critic. PHASE 0 RECON — Claude scouts first (codebase + docs on brownfield; prior art, stack, and pitfalls research on greenfield) and drafts an assumptions ledger. PHASE 1 INTERROGATE — confirm the ledger in one batch, then question only the load-bearing decisions one at a time (each with why-it-matters, a recommendation, and what-breaks-if-we-guess-wrong), cosmetic ones batched, with a visible decision map and an accept-all-recommendations escape hatch. PHASE 2 REVIEW — the locked plan goes to PLAN.md and GLM-5.3 adversarially reviews it read-only (VERDICT: APPROVED/REVISE, severity-gated); Claude revises and re-submits to the SAME GLM session until APPROVED or MAX_ROUNDS, then you sign off before any code. PHASE 3 BUILD (optional) — Claude implements the approved plan itself and verifies its own build (tests/checks); GLM never builds or reviews code (user rule 2026-09-29); you approve the final diff. Use when the user says "/il-claudeGLM-loop", "run the GLM loop", "glm-loop this", "grill me then have GLM review", "stress-test this plan before we build", or is about to build something high-stakes (auth, schema, concurrency, migrations, payments, greenfield architecture) and wants alignment AND a cross-model sanity check first. Locked plan needing only the GLM loop → /il-glm-review. NOT for reviewing already-written code, NOT for trivial changes.
+description: Three-phase plan hardening (plus Claude's own build) with GLM-5.4 as the read-only rival critic. PHASE 0 RECON — Claude scouts first (codebase + docs on brownfield; prior art, stack, and pitfalls research on greenfield) and drafts an assumptions ledger. PHASE 1 INTERROGATE — confirm the ledger in one batch, then question only the load-bearing decisions one at a time (each with why-it-matters, a recommendation, and what-breaks-if-we-guess-wrong), cosmetic ones batched, with a visible decision map and an accept-all-recommendations escape hatch. PHASE 2 REVIEW — the locked plan goes to PLAN.md and GLM-5.4 adversarially reviews it read-only (VERDICT: APPROVED/REVISE, severity-gated); Claude revises and re-submits to the SAME GLM session until APPROVED or MAX_ROUNDS, then you sign off before any code. PHASE 3 BUILD (optional) — Claude implements the approved plan itself and verifies its own build (tests/checks); GLM never builds or reviews code (user rule 2026-09-29); you approve the final diff. Use when the user says "/il-claudeGLM-loop", "run the GLM loop", "glm-loop this", "grill me then have GLM review", "stress-test this plan before we build", or is about to build something high-stakes (auth, schema, concurrency, migrations, payments, greenfield architecture) and wants alignment AND a cross-model sanity check first. Locked plan needing only the GLM loop → /il-glm-review. NOT for reviewing already-written code, NOT for trivial changes.
 ---
 
 # il-claudeGLM-loop — Recon, Interrogate, Review, Build
 
-_Rewrite of [claudex-loop](https://github.com/chaseai-yt/claudex-loop) by Chase AI (MIT) with OpenAI Codex replaced by GLM-5.3. See `THIRD-PARTY-NOTICES.md`._
+_Rewrite of [claudex-loop](https://github.com/chaseai-yt/claudex-loop) by Chase AI (MIT) with OpenAI Codex replaced by GLM-5.4. See `THIRD-PARTY-NOTICES.md`._
 
-Four phases, four failure modes killed (GLM only critiques plans; Claude writes all code):
+Four phases, four failure modes killed (GLM is a read-only plan critic that also gives a blind opinion on the approach before the plan; Claude writes all code):
 
 - **Phase 0 — RECON** kills *interviewing blind*: Claude scouts the terrain (code or research) before asking you anything, so the interview starts informed instead of generic.
 - **Phase 1 — INTERROGATE** kills *building the wrong thing*: Claude interrogates you until intent is locked — but only on decisions that are actually load-bearing.
-- **Phase 2 — REVIEW** kills *a plan that sounds right but breaks*: a different model (GLM-5.3) attacks the locked plan. Cross-model = no echo chamber.
+- **Phase 2 — REVIEW** kills *a plan that sounds right but breaks*: a different model (GLM-5.4) attacks the locked plan. Cross-model = no echo chamber.
 - **Phase 3 — BUILD** *(optional)* kills *unverified work*: Claude implements the locked plan and proves it with tests/checks. GLM has no part in it.
 
-You enter at four points only: confirming the assumptions ledger, answering the fire, signing off the converged plan, and approving the final diff if Claude builds. GLM is read-only throughout recon, interrogation, and review — **no code is written until you sign off the converged plan.**
+You enter at four points only: confirming the assumptions ledger, answering the fire, signing off the converged plan, and approving the final diff if Claude builds (plus a void approval, if the plan changed after sign-off). GLM is read-only throughout recon, interrogation, and review — **no code is written until you sign off the plan.**
 
 ---
 
@@ -53,7 +53,7 @@ If invoked with `research=none|web|deep`, skip the question and use that tier.
 ### Skill inventory scan (both terrains, after terrain detection)
 Enumerate installed skills and match against the task's domain: list `~/.claude/skills/` plus any plugin skill dirs (folder names + frontmatter `description` first lines are enough — don't read full SKILL.mds during recon).
 
-**One bench, not two.** The Codex-based original scanned two install targets (`~/.claude/skills` for Claude, `~/.agents/skills` for Codex) because those are different runtimes. GLM-5.3 here runs *inside the Claude Code CLI*, so both agents read the same skill directory. There is no "installed on only one bench" case to report, and no separate Codex-side loading behaviour to smoke-test.
+**One bench, not two.** The Codex-based original scanned two install targets (`~/.claude/skills` for Claude, `~/.agents/skills` for Codex) because those are different runtimes. GLM-5.4 here runs *inside the Claude Code CLI*, so both agents read the same skill directory. There is no "installed on only one bench" case to report, and no separate Codex-side loading behaviour to smoke-test.
 
 Record hits in the Assumptions Ledger as proposed toolchain entries, never auto-loads:
 
@@ -114,8 +114,26 @@ At any point the user can say **"accept all remaining recommendations"** — Cla
 - **Maintain `CONTEXT.md` as terms settle** (format: [CONTEXT-FORMAT.md](./CONTEXT-FORMAT.md)). Glossary ONLY — never implementation details. Created lazily on the first settled term.
 - **Offer ADRs only past the three-part test** — expensive to reverse AND puzzling without context AND a genuine trade-off. Format: [ADR-FORMAT.md](./ADR-FORMAT.md). `docs/adr/` created lazily.
 
+### Blind first opinion (unless `blind=off`)
+Runs once the decision map is fully checked and **before `PLAN.md` is written**. First do Phase 2's Prerequisites (including the echo and the quota reading); the Round 1 block it refers to is in Phase 2.
+
+One separate read-only GLM call, made with the problem only, so GLM forms its view before it sees yours. It is advice, not a verdict. Run it even when the user brought an existing plan; skip it only with `blind=off`. It does not count towards `MAX_ROUNDS`.
+
+**The blind prompt** must contain neither Claude's plan nor any hint of Claude's preferred approach (state settled points as requirements, without your recommendation or reasoning; decisions the user locked by accepting all of Claude's remaining recommendations go in as open questions, not as settled requirements). Put neutral facts from the research brief and this session's decision records in the prompt and forbid those files; older decision records stay readable as constraints:
+
+> Give an independent first opinion on how to approach a task, before you see any plan. Goal: <...>. Constraints: <...>. Requirements settled with the user: <...>. Relevant files to read: <...>. You are read-only: you may Read/Grep/Glob but cannot edit or run anything. Scope: read only the files this task needs; do NOT Grep/Glob over large data or store directories; do NOT read `.env` or any secret/credential file — everything you read is sent to z.ai. Find code with Grep first; read files over 500 lines only by line range (offset/limit). Safe mode does not load CLAUDE.md, so first read these sections: <CLAUDE.md files and sections, or "none">. Do NOT read or search <PLAN_FILE, LOG_FILE, the user's own plan file, the research brief, any decision record written in this session — resolved paths of those that exist; drop this sentence if none do>. Answer in prose and write no code: your recommended approach, the main alternatives and why you rejected them, and the top risks. Then give `## Coverage` (files and line ranges you actually read) and `## Limits` (what you could not check or only assumed, or the word `none`). Give no verdict line.
+
+**Before the call:** read the relevant code and settle your approach, stated in a short chat note; it does not go in the log or plan until GLM has finished.
+
+**The call:** use the Round 1 block exactly — same environment pins, flags, preflight, background launch, timeout, output handling and `modelUsage` check. Only two things differ: the prompt (`$BLIND_PROMPT` instead of `$REVIEW_PROMPT`, filled the same way) and its own stamped output files (`/tmp/glm-blind.$STAMP.jsonl` and `.err`, echoed the same way). On `error_max_turns`, ask it to finish the opinion, still with no verdict. If the call fails, stop and tell the user. Never resume this session for a review round: Round 1 starts fresh.
+
+**Afterwards:**
+1. Always list the tool calls of every blind-session stream (command under "Coverage and limits") and log every file claimed in its Coverage but never opened. If GLM read or searched a forbidden file, or a Grep/Glob result exposed one, log the opinion as **not blind**.
+2. Compare: agreements, differences, what you adopted or rejected and why. Check GLM's claims against the real files. Never change a requirement the user settled without asking them.
+3. Start this run's header in `LOG_FILE` (see below), then append under `## Blind opinion` GLM's reply (with its Coverage and Limits) and your comparison.
+
 ### Lock the plan
-When the decision map is fully checked and you're aligned, **write `PLAN.md`**:
+When the decision map is fully checked, you're aligned and the blind opinion is logged (or `blind=off`), **write `PLAN_FILE`**:
 
 ```markdown
 # Plan: <task>
@@ -143,73 +161,88 @@ _Locked via il-claudeGLM-loop — by Claude + <user>_
 <bounds the interrogation established>
 ```
 
-Initialize `PLAN-REVIEW-LOG.md`:
+Start this run's header in `LOG_FILE`, unless the blind opinion step already did. Each run gets a new dated task header: append to an existing file, never delete or overwrite it; only hashes under the current header count.
 ```markdown
-# Plan Review Log: <task>
-Phases 0-1 (recon + interrogation) complete — plan locked with the user. MAX_ROUNDS=<n>.
+# Plan Review Log: <task> — <YYYY-MM-DD HH:MM>
+Phases 0-1 (recon + interrogation) complete — requirements settled with the user. MAX_ROUNDS=<n>.
 ```
 
 ---
 
 ## PHASE 2 — REVIEW (Claude ↔ GLM)
 
-Hand the locked plan to GLM-5.3 for adversarial review. GLM runs through the Claude Code CLI pointed at z.ai's Anthropic-compatible endpoint — same repo-reading, same read-only guarantee, same cross-round session memory.
+Hand the locked plan to GLM-5.4 for adversarial review. GLM runs through the Claude Code CLI pointed at z.ai's Anthropic-compatible endpoint — same repo-reading, same read-only guarantee, same cross-round session memory.
 
 ### Prerequisites (verify once, fast)
 - Claude Code CLI installed (`claude --version`) — it is the harness that runs the GLM reviewer.
 - **POSIX shell required.** The invocations below use env-var prefixes, `/tmp`, and `< /dev/null`. Git Bash (Windows), macOS, or Linux. They do not run in cmd or PowerShell.
-- A z.ai API key on a GLM Coding plan, exported as `ZAI_API_KEY` (never hardcoded). Endpoint `https://api.z.ai/api/anthropic`, model `glm-5.3`.
-- **Preflight, every run:** `[ -n "$ZAI_API_KEY" ]` or hard stop, then the direct ping in the Round 1 block (~3 s): `200` = key and endpoint fine, anything else = stop and surface the code. Cheap, fails fast. (The `ANTHROPIC_MODEL="glm-5.3"` pin works as is and needs no alias mapping — keep it pinned, dropping it risks a silent fallthrough to Claude.)
+- A z.ai API key on a GLM Coding plan, exported as `ZAI_API_KEY` (never hardcoded). Endpoint `https://api.z.ai/api/anthropic`, model `glm-5.4`.
+- **Preflight, every run:** `[ -n "$ZAI_API_KEY" ]` or hard stop, then the direct ping in the Round 1 block (~3 s): `200` = key and endpoint fine, anything else = stop and surface the code. Cheap, fails fast. (The `ANTHROPIC_MODEL="glm-5.4"` pin works as is and needs no alias mapping — keep it pinned, dropping it risks a silent fallthrough to Claude.)
 - **Cross-provider note:** run your MAIN Claude Code session as normal Claude (Anthropic) so the reviewer is a genuinely different model. Launch the whole session under GLM and both sides are GLM — the cross-model check is gone.
-- **Echo before Round 1** so the user can confirm who is reviewing: model (`glm-5.3`), endpoint, and `claude --version`.
+- **Echo before the first GLM call** (blind or Round 1) so the user can confirm who is reviewing: model (`glm-5.4`), endpoint, and `claude --version`.
 - On auth/model/endpoint error, surface `$ERR` to the user — do NOT silently retry.
-- **Objective identity proof (verified on the gate run):** the response JSON carries `modelUsage` keyed by the model that actually served the request — a real GLM round shows `{"glm-5.3": {...}}`. Assert that key rather than asking the session to describe itself; models misidentify themselves, and a read-only reviewer has no Bash to echo its own env.
-- **The stderr line `[claude-code:unrecognized_model] {"model":"glm-5.3","query_source":"sdk"}` is a benign warning (verified).** It is printed on EVERY call, including fully successful ones (a successful ping returned "pong" with `modelUsage` `{"glm-5.3"}` and still printed it). It is NOT a bad-key signature — never diagnose from it, or from a hang. Bad key / wrong endpoint is diagnosed only by the direct ping (non-200).
+- **Objective identity proof (verified on the gate run):** the response JSON carries `modelUsage` keyed by the model that actually served the request — a real GLM round shows `{"glm-5.4": {...}}`. Assert that key rather than asking the session to describe itself; models misidentify themselves, and a read-only reviewer has no Bash to echo its own env.
+- **The stderr line `[claude-code:unrecognized_model] {"model":"glm-5.4","query_source":"sdk"}` is a benign warning (verified).** It is printed on EVERY call, including fully successful ones (a successful ping returned "pong" with `modelUsage` `{"glm-5.4"}` and still printed it). It is NOT a bad-key signature — never diagnose from it, or from a hang. Bad key / wrong endpoint is diagnosed only by the direct ping (non-200).
 - **Empty output after a timeout = "cap too short OR stalled", not "bad key".** A real plan review is slow: a re-review of a mid-size plan plus one 480-line script took 760 s wall / 43 turns / 42 read-only tool calls, and the old 600 s cap killed that same review with exit 124. Use the stream file (see Round 1) to tell "still working" from "stalled".
-- **Hooks fire too:** Claude Code SessionStart hooks from user plugins also run inside the headless GLM session. Harmless — hook lines in the stream are not errors.
+- **Safe mode:** `--safe-mode` turns off CLAUDE.md, skills, plugins, hooks and MCP, so no hooks or plugins run in the headless GLM session; the review prompt must name whatever project rules the reviewer needs.
+- **Quota:** before the first GLM call and after the last run `python F:/____IL_CPP/Claude_Usage/get_zai.py` (prints `5h%|week%|5h reset|week reset`) and report the difference. If the script is absent, skip silently.
 - Optional shortcut: if a `glm` launcher is on PATH that already exports `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_MODEL`, replace the `ANTHROPIC_*= ... claude` prefix with just `glm`.
 
 ### Tunables (read from args, else default)
 | Var | Default | Meaning |
 |-----|---------|---------|
-| `MAX_ROUNDS` | `5` | Hard cap on review rounds. The loop ALWAYS terminates here. |
+| `MAX_ROUNDS` | `5` | Hard cap on review rounds. The loop ALWAYS terminates here; only the user can grant one extra round. |
 | `PLAN_FILE` | `PLAN.md` | The plan Phase 1 produced. |
 | `LOG_FILE` | `PLAN-REVIEW-LOG.md` | Append-only argument transcript. The artifact. |
 | `TIMEOUT_MS` | `1200000` | Ceiling per headless call (shell `timeout 1200`). Real reviews run 10+ min; raise further for large-repo or deep reviews rather than treating a slow review as a failure. |
+| `blind` | `on` | Blind first opinion before `PLAN.md` is written; `off` skips it. |
 | `research` | ask | `none` / `web` / `deep` — pre-answers the Phase 0 research gate. |
 
 If invoked with e.g. `rounds=3`, use that for `MAX_ROUNDS`. Echo resolved values before starting.
 
 ### The review prompt (sent each round)
-> You are an adversarial reviewer for an implementation plan. Be skeptical and specific — your job is to find what breaks, not to be agreeable. Read the plan at `PLAN.md` (and `CONTEXT.md`/ADRs for domain language, if present) and any repo files you need (you are read-only: you may Read/Grep/Glob but cannot edit or run anything). Identify concrete flaws: security holes, race conditions, missing edge cases, schema conflicts, wrong assumptions, observability gaps, simpler alternatives. For each, give a one-line fix. Tag every finding `[HIGH]` (would break in production, cause data loss or a security hole, or block the core goal), `[MED]` (a real problem worth fixing but not a blocker), or `[LOW]` (nice-to-have / polish). Do NOT modify any files. Approval is severity-gated, not perfection-gated. End your reply with EXACTLY one line: `VERDICT: REVISE` if any `[HIGH]` finding remains, otherwise `VERDICT: APPROVED`. When you approve, still list any remaining `[MED]`/`[LOW]` items as non-blocking follow-ups — but do NOT withhold approval for them. Scope: read only the files this plan needs (name them for GLM in the prompt); do NOT Grep/Glob over large data or store directories; do NOT read `.env` or any secret/credential file — everything you read is sent to z.ai.
+> You are an adversarial reviewer for an implementation plan. Be skeptical and specific — your job is to find what breaks, not to be agreeable. Read the plan at `<PLAN_FILE>` (and `CONTEXT.md`/ADRs for domain language, if present) and any repo files you need (you are read-only: you may Read/Grep/Glob but cannot edit or run anything). Identify concrete flaws: security holes, race conditions, missing edge cases, schema conflicts, wrong assumptions, observability gaps, simpler alternatives. For each, give a one-line fix. Tag every finding `[HIGH]` (would break in production, cause data loss or a security hole, or block the core goal), `[MED]` (a real problem worth fixing but not a blocker), or `[LOW]` (nice-to-have / polish). Do NOT modify any files. Approval is severity-gated, not perfection-gated. Before the verdict line give two sections: `## Coverage` (the files and line ranges you actually read, and the plan sections you checked) and `## Limits` (what you could not check or only assumed, or the word `none`). End your reply with EXACTLY one line: `VERDICT: REVISE` if any `[HIGH]` finding remains, otherwise `VERDICT: APPROVED`. When you approve, still list any remaining `[MED]`/`[LOW]` items as non-blocking follow-ups — but do NOT withhold approval for them. Scope: read only the files this plan needs (name them for GLM in the prompt); do NOT Grep/Glob over large data or store directories; do NOT read `.env` or any secret/credential file — everything you read is sent to z.ai. Find code with Grep first; read files over 500 lines only by line range (offset/limit). Safe mode does not load CLAUDE.md, so first read these sections: <Claude names the CLAUDE.md files and sections here, or "none">.
 
-(On greenfield there are no repo files — GLM reviews `PLAN.md` and its `## Assumptions` section on their own merits; the assumption sources give it something concrete to attack.)
+(On greenfield there are no repo files — GLM reviews `PLAN_FILE` and its `## Assumptions` section on their own merits; the assumption sources give it something concrete to attack.)
 
 ### Round 1 — fresh session
+
+Before launching this and every later round, log the plan hash (see "Plan hash" below). Fill every prompt (review, blind, every resume) from a quoted heredoc in the same Bash call as the launch, because backticks inside double quotes are executed; write the resolved `PLAN_FILE`/`LOG_FILE` paths into it. Round 1 never resumes the blind session.
 
 Claude Code's Bash tool caps foreground calls at 600000 ms, so run every round with `run_in_background: true` — the harness notifies on exit; do not poll.
 
 ```bash
 [ -n "$ZAI_API_KEY" ] || { echo "ZAI_API_KEY unset — refusing to run"; exit 1; }
 # Preflight ping (~3 s): 200 = key + endpoint fine. Anything else -> STOP, surface the code.
-NO_PROXY='*' curl -s -m 30 -o /dev/null -w '%{http_code}\n' https://api.z.ai/api/anthropic/v1/messages -H "x-api-key: $ZAI_API_KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" -d '{"model":"glm-5.3","max_tokens":5,"messages":[{"role":"user","content":"ping"}]}'
+NO_PROXY='*' curl -s -m 30 -o /dev/null -w '%{http_code}\n' https://api.z.ai/api/anthropic/v1/messages -H "x-api-key: $ZAI_API_KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" -d '{"model":"glm-5.4","max_tokens":5,"messages":[{"role":"user","content":"ping"}]}'
 STAMP=$(date +%s)-$$
 OUT=/tmp/glm-verdict.$STAMP.jsonl
 ERR=/tmp/glm-verdict.$STAMP.err
 rm -f "$OUT" "$ERR"
 echo "OUT=$OUT ERR=$ERR"   # ECHO IT — a later Bash call is a new shell and $$ differs
 
+REVIEW_PROMPT=$(cat <<'EOF'
+<the review prompt, filled in>
+EOF
+)
+
 ANTHROPIC_BASE_URL="https://api.z.ai/api/anthropic" \
 ANTHROPIC_AUTH_TOKEN="$ZAI_API_KEY" \
-ANTHROPIC_MODEL="glm-5.3" \
+ANTHROPIC_MODEL="glm-5.4" \
+ANTHROPIC_DEFAULT_OPUS_MODEL="glm-5.4" \
+ANTHROPIC_DEFAULT_SONNET_MODEL="glm-5.4" \
+ANTHROPIC_DEFAULT_HAIKU_MODEL="glm-5.4" \
+ANTHROPIC_SMALL_FAST_MODEL="glm-5.4" \
+CLAUDE_CODE_SUBAGENT_MODEL="glm-5.4" \
 NO_PROXY="*" \
 timeout 1200 claude -p "$REVIEW_PROMPT" \
   --output-format stream-json --verbose \
+  --safe-mode --tools "Read,Grep,Glob" --max-turns 60 \
   --allowedTools "Read Grep Glob" \
   < /dev/null > "$OUT" 2>"$ERR"
 ```
 
-Then read `$OUT` — the literal path echoed above, **not** a recomputed `$STAMP`. It is a `.jsonl` stream; the final line with `"type":"result"` carries `session_id` (→ `SESSION_ID`), `result` (the critique, ending with the VERDICT line), `is_error`, `num_turns`, `duration_ms`, `modelUsage`. Extract with a short python json loop, e.g. `python -c "import json,sys; r=[x for x in map(json.loads,filter(str.strip,open(sys.argv[1]))) if x.get('type')=='result'][-1]; print(r['session_id'],r['is_error'],r['num_turns'],list(r['modelUsage'])); print(r['result'])" "$(cygpath -w "$OUT")"`. If there is no `result` line or `is_error` is true, the run failed — print `$ERR` and the tail of `$OUT` and STOP; do not retry blind. Exit 124 = cap hit, not proof of a bad key.
+Then read `$OUT` — the literal path echoed above, **not** a recomputed `$STAMP`. It is a `.jsonl` stream; the final line with `"type":"result"` carries `session_id` (→ `SESSION_ID`), `result` (the critique, ending with the VERDICT line), `is_error`, `num_turns`, `duration_ms`, `modelUsage`. Extract with a short python json loop, e.g. `python -c "import json,sys; r=[x for x in map(json.loads,filter(str.strip,open(sys.argv[1]))) if x.get('type')=='result'][-1]; print(r['session_id'],r.get('subtype'),r['is_error'],r['num_turns'],list(r['modelUsage'])); print(r.get('result',''))" "$(cygpath -w "$OUT")"`. A `result` line with `subtype` `error_max_turns` is not a failed run: resume its `session_id` (same session, same flags), asking GLM to finish the review and give the verdict. If there is no `result` line, or `is_error` is true for any other reason, the run failed — print `$ERR` and the tail of `$OUT` and STOP; do not retry blind. Exit 124 = cap hit, not proof of a bad key.
 
 **Mid-run progress (only if a stall is suspected, not as polling):** the stream is written live — count `"type":"tool_use"` blocks in the `type=="assistant"` lines; `system`/`thinking_tokens` lines show the session is alive.
 
@@ -218,13 +251,23 @@ Then read `$OUT` — the literal path echoed above, **not** a recomputed `$STAMP
 ### Rounds 2..MAX — resume the SAME session (GLM remembers its prior critiques)
 
 ```bash
+RESUME_PROMPT=$(cat <<'EOF'
+I revised the plan. Re-review <PLAN_FILE> — check whether your prior findings are addressed and flag anything new. Same rules, still read-only, same scope limits (only files you need, no Grep/Glob over large data/store dirs, never .env/secret files). Grep first; read files over 500 lines only by line range. CLAUDE.md is not loaded (safe mode), sections you must read: <Claude names the files and sections here, or none>. Before the verdict line give a ## Coverage section (files and line ranges you actually read, plan sections checked) and a ## Limits section (what you could not check or only assumed, or the word none). The VERDICT line stays the exact last line. Apply the same severity gate: VERDICT: REVISE only if a [HIGH] issue remains, otherwise VERDICT: APPROVED with any [MED]/[LOW] items listed as non-blocking follow-ups.
+EOF
+)
 ANTHROPIC_BASE_URL="https://api.z.ai/api/anthropic" \
 ANTHROPIC_AUTH_TOKEN="$ZAI_API_KEY" \
-ANTHROPIC_MODEL="glm-5.3" \
+ANTHROPIC_MODEL="glm-5.4" \
+ANTHROPIC_DEFAULT_OPUS_MODEL="glm-5.4" \
+ANTHROPIC_DEFAULT_SONNET_MODEL="glm-5.4" \
+ANTHROPIC_DEFAULT_HAIKU_MODEL="glm-5.4" \
+ANTHROPIC_SMALL_FAST_MODEL="glm-5.4" \
+CLAUDE_CODE_SUBAGENT_MODEL="glm-5.4" \
 NO_PROXY="*" \
-timeout 1200 claude -p "I revised the plan. Re-review PLAN.md — check whether your prior findings are addressed and flag anything new. Same rules, still read-only, same scope limits (only files you need, no Grep/Glob over large data/store dirs, never .env/secret files). Apply the same severity gate: VERDICT: REVISE only if a [HIGH] issue remains, otherwise VERDICT: APPROVED with any [MED]/[LOW] items listed as non-blocking follow-ups." \
+timeout 1200 claude -p "$RESUME_PROMPT" \
   --resume "$SESSION_ID" \
   --output-format stream-json --verbose \
+  --safe-mode --tools "Read,Grep,Glob" --max-turns 60 \
   --allowedTools "Read Grep Glob" \
   < /dev/null > "$OUT2" 2>"$ERR2"
 ```
@@ -240,21 +283,40 @@ timeout 1200 claude -p "I revised the plan. Re-review PLAN.md — check whether 
 **Windows path gotcha:** Git Bash `/tmp` resolves to `C:\Users\<user>\AppData\Local\Temp`. Windows-native tools (python, node) cannot open it under the `/tmp` name — convert with `cygpath -w` or use the Windows path when reading these files outside bash.
 
 ### Each round, after GLM returns
-1. Append `## Round <n> — GLM` + the full `.result` critique to `LOG_FILE`.
-2. Grep the last line for the verdict:
-   - `VERDICT: APPROVED` → break to Resolution (converged). Copy any `[MED]`/`[LOW]` follow-ups into `LOG_FILE` under `### Non-blocking follow-ups` so they're not lost.
+
+**Plan hash — approval is bound to it.**
+- Before launching every review round, run `sha256sum "<PLAN_FILE>" | cut -c1-64` (forward-slash path: a backslash path puts a `\` before the hash; compare only the 64 hex characters) and append `## Round <n> — GLM` with `plan sha256: <full hash>` to `LOG_FILE`. Every Bash call is a new shell: compare against the logged or echoed value, never a shell variable. Only hashes under this run's header count.
+- When the round returns, recompute. A different value means the plan changed mid-review and the verdict does not count, but its findings are still considered: log that, weigh them as under `REVISE`, then re-run the round on the current plan (it counts towards `MAX_ROUNDS`).
+- On a valid `APPROVED`, log `approved: <plan path> sha256=<full hash>`.
+- Whenever the user accepts a plan, log `accepted: <plan path> sha256=<full hash> status=approved` if the hash equals the `approved:` one, else `status=accepted unapproved`. Never call the second kind approved.
+- Immediately before any build starts, recompute and compare with the last `accepted:` hash. On a mismatch that acceptance and the approval are void: tell the user, then re-review, or log a new acceptance as `accepted unapproved`.
+- **No approval left:** when `MAX_ROUNDS` is used up without a valid approval (deadlock, plan changed in the last round, or approval voided later), stop and offer the user three choices: one extra round they explicitly grant, accept the current plan as unapproved, or stop.
+- `[MED]`/`[LOW]` follow-ups stay in `LOG_FILE`. Editing `PLAN_FILE` for one voids the approval too.
+
+**Coverage and limits.**
+- A reply without `## Coverage` or `## Limits`: resume the same session once (same flags, new stamped files, re-read `session_id`), asking only for the missing section. It is not a new round and the verdict already given stands. Still missing: log `coverage unknown`.
+- List the tool calls (below) of every stream file of the session so far (all rounds and every max-turns, missing-section and verdict resume; one literal path argument each) and log every file claimed in Coverage but never opened. A failed Read does not count as opened, nor does a name that only appears in a Glob listing.
+
+```bash
+python -c "import json,sys; B=[b for f in sys.argv[1:] for x in map(json.loads,filter(str.strip,open(f,encoding='utf-8'))) if x.get('type') in ('assistant','user') and isinstance(x['message']['content'],list) for b in x['message']['content']]; T={b['id']:b for b in B if b.get('type')=='tool_use'}; [print(b['name'],json.dumps(b['input'])) for b in T.values()]; [print('RESULT',u['name'],'ERROR' if b.get('is_error') else 'ok',json.dumps(u['input'].get('file_path') if u['name']=='Read' else b.get('content'))) for b in B if b.get('type')=='tool_result' for u in [T.get(b['tool_use_id'],{})] if u.get('name') in ('Read','Grep','Glob')]" "$(cygpath -w "$OUT")"
+```
+
+**Then:**
+1. Append the full `.result` critique under this round's `## Round <n> — GLM` heading in `LOG_FILE`. Recompute the plan hash; on a mismatch the verdict does not count: still weigh its findings as under `REVISE`, skip step 2, increment the round and go to step 3.
+2. Grep the last line for the verdict. If it is not one of the two exact verdicts, resume once asking for the verdict line only (same flags, new stamped files, re-read `session_id`); still missing: the round is not approved, treat it as `REVISE`.
+   - `VERDICT: APPROVED` → log the approved hash and break to Resolution (converged). Copy any `[MED]`/`[LOW]` follow-ups into `LOG_FILE` under `### Non-blocking follow-ups` so they're not lost.
    - `VERDICT: REVISE` → Claude decides **what's actually worth acting on** (Claude is final arbiter — GLM advises, doesn't command). Revise `PLAN_FILE`. Append `### Claude's response` to `LOG_FILE`: what changed, what was rejected, why. Increment round.
-3. If round > `MAX_ROUNDS` → break to Resolution (deadlock).
+3. If round > `MAX_ROUNDS` → break to Resolution (no approval left).
 
 ### Resolution (you sign off — final gate)
-- **APPROVED:** present the final `PLAN_FILE`, a 3-bullet summary of what the loop improved, and the round count. Ask: *"Interrogated + survived N rounds of GLM. Claude implements it now, or stop here?"* Code only on a yes. **No code is written during Phases 0-2.**
-- **MAX_ROUNDS hit without APPROVED (deadlock):** do NOT fake convergence. List each unresolved point + Claude's counter-position; hand it to the user to break the tie. A flagged disagreement beats a false "approved."
+- **APPROVED:** present the final `PLAN_FILE`, a 3-bullet summary of what the loop improved, the round count and the short hash (first 12 characters of the approved one). State the limits to the user: GLM's `Limits`, any `coverage unknown`, and files claimed but never opened. An approval with important files unread is reported as **partial coverage**. Ask: *"Interrogated + survived N rounds of GLM. Claude implements it now, or stop here?"* On a yes, log the `accepted:` line, then code. **No code is written during Phases 0-2.**
+- **`MAX_ROUNDS` used up without a valid approval:** do NOT fake convergence. List each unresolved point + Claude's counter-position, state the limits here too, and offer the three choices under "No approval left". A flagged disagreement beats a false "approved."
 
 ---
 
 ## PHASE 3 (optional) — BUILD (Claude alone)
 
-Claude implements the approved plan directly. GLM is not involved: it never writes, edits or builds code, and never reviews the diff (user rule 2026-09-29). `il-glm-build` is disabled.
+Before anything else, recompute the plan hash and compare it with the last `accepted:` one (see "Plan hash"); this also applies to a build started straight from the Resolution gate. Claude implements the accepted plan directly. GLM is not involved: it never writes, edits or builds code, and never reviews the diff (user rule 2026-09-29). `il-glm-build` is disabled.
 
 ### Claude verifies its own build
 
@@ -263,22 +325,22 @@ After implementing, Claude runs the tests/checks the plan names and reports evid
 ---
 
 ## Hard rules
-- GLM is a plan critic only — it never writes, edits or builds code and never reviews code diffs; Claude implements every change (user rule 2026-09-29).
-- Phases run in order: 0 → 1 → 2. Don't write `PLAN.md` until the interrogation has actually resolved the decision map with the user (or they invoked the escape hatch).
+- GLM is a read-only plan critic that also gives a blind opinion on the approach before the plan (user decision 2026-12-22) — it never writes, edits or builds code and never reviews code or diffs; Claude implements every change (user rule 2026-09-29).
+- Phases run in order: 0 → 1 → 2. Don't write `PLAN.md` until the interrogation has actually resolved the decision map with the user (or they invoked the escape hatch) and the blind opinion is logged (or `blind=off`).
 - The assumptions ledger is presented ONCE as a batch — never drip assumptions as individual questions.
-- GLM is read-only EVERY review round — whitelist only `Read Grep Glob`, round 1 and every resume. It never writes during Phases 0-2.
+- GLM is read-only on EVERY call — whitelist only `Read Grep Glob`: blind opinion, round 1 and every resume. It never writes during Phases 0-2.
 - Never run a round with an empty `ZAI_API_KEY`, and never skip the preflight ping — fail fast on anything but a 200.
 - Scope the reviewer in the prompt: name the files it needs, forbid Grep/Glob over large data/store directories, forbid reading `.env`/secret files — anything GLM reads is sent to z.ai.
 - Re-read `session_id` each round; never pin round 1's id for the whole loop.
 - Capture stamped temp paths once and echo them; every orchestrator step is a new shell where `$$` differs.
-- The loop ALWAYS terminates at `MAX_ROUNDS`.
+- The loop ALWAYS terminates at `MAX_ROUNDS`, plus only the extra rounds the user explicitly grants.
 - Claude is final arbiter on every REVISE — incorporate good critiques, reject bad ones *with a logged reason*. Don't cave to everything (defeats the cross-model check) and don't ignore it (defeats the point).
-- Code only after the user's final sign-off.
+- Code only after the user's final sign-off, and only on the plan hash in the last `accepted:` log line.
 - `LOG_FILE` is the deliverable — keep the whole argument.
 - `CONTEXT.md` stays a glossary only — never implementation details.
 
 ## What NOT to do
-- Don't invoke this skill to review code, and don't hand any code (pre-existing or newly built) to GLM. It critiques plans only.
+- Don't invoke this skill to review code, and don't hand any code (pre-existing or newly built) to GLM. It reads repo files only as context for a plan or an approach.
 - Don't run the main session under GLM — then both sides are GLM and the whole premise collapses.
 - Don't let GLM edit files during review. Read-only, always.
 - Don't skip Phase 1 — the interrogation is half the value.

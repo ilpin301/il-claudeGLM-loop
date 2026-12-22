@@ -8,9 +8,9 @@
     {
       "name": "il-claudeGLM-loop",
       "source": "./",
-      "description": "Plan hardening: recon → interrogate → read-only GLM-5.3 plan review → Claude builds. Ships /il-claudeGLM-loop:il-claudeGLM-loop and /il-claudeGLM-loop:il-glm-review; il-glm-build is disabled.",
-      "version": "1.0.1"
+      "description": "Plan hardening: recon → interrogate → blind GLM-5.4 opinion → read-only GLM-5.4 plan review → Claude builds. Ships /il-claudeGLM-loop:il-claudeGLM-loop and /il-claudeGLM-loop:il-glm-review; il-glm-build is disabled.",
+      "version": "1.1.0"
     }
   ],
-  "description": "Plan hardening with GLM-5.3 as a read-only adversarial plan critic: recon, interrogate, read-only GLM review, Claude builds."
+  "description": "Plan hardening with GLM-5.4 as a read-only adversarial plan critic: recon, interrogate, blind GLM opinion, read-only GLM review, Claude builds."
 }
